@@ -14,7 +14,8 @@ async def run_in_thread(func, *args, **kwargs):
 @app.get("/fetch", response_class=HTMLResponse)
 async def fetch_page(
     url: str = Query(..., description="URL to load"),
-    selector: str = Query(None, description="CSS selector to extract")
+    selector: str = Query(None, description="CSS selector to extract"),
+    timeout: int =  Query(60, description="Timeout in seconds")
 ):
     async with async_playwright() as p:
         browser = await p.chromium.launch(
@@ -30,7 +31,7 @@ async def fetch_page(
             page = await browser.new_page()
 
             # Завантажуємо сторінку і чекаємо завершення JS
-            await page.goto(url, timeout=60000, wait_until="networkidle")
+            await page.goto(url, timeout=timeout*1000, wait_until="networkidle")
             await page.wait_for_load_state("domcontentloaded")
             await page.wait_for_timeout(1000)
 
