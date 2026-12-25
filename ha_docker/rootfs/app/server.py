@@ -1,6 +1,6 @@
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.security import APIKeyHeader
 from playwright.async_api import async_playwright
 from rf_toe_client import toe_fetch_data
 from urllib.parse import urlsplit
@@ -13,25 +13,32 @@ _LOGGER = logging.getLogger(__name__)
 
 OPTIONS_PATH = "/data/options.json"
 
+def clean_token(value):
+    """Прибирає пробіли та необов'язковий префікс Bearer"""
+    value = (value or "").strip()
+    if value[:7].lower() == "bearer ":
+        value = value[7:].strip()
+    return value
+
 def load_token():
     """Токен доступу з налаштувань доповнення"""
     try:
         with open(OPTIONS_PATH, encoding="utf-8") as f:
-            return (json.load(f).get("token") or "").strip()
+            return clean_token(json.load(f).get("token"))
     except FileNotFoundError:
         return ""
 
 API_TOKEN = load_token()
 if not API_TOKEN:
     _LOGGER.warning("Token is not set, access is open to everyone on the network")
-bearer = HTTPBearer(auto_error=False)
+auth_header = APIKeyHeader(name="Authorization", auto_error=False)
 
-def require_token(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+def require_token(authorization: str = Depends(auth_header)):
     # Токен не заданий - працюємо без перевірки
     if not API_TOKEN:
         return
-    if credentials is None or not secrets.compare_digest(
-        credentials.credentials.encode("utf-8"), API_TOKEN.encode("utf-8")
+    if not secrets.compare_digest(
+        clean_token(authorization).encode("utf-8"), API_TOKEN.encode("utf-8")
     ):
         raise HTTPException(401, "Invalid or missing token", headers={"WWW-Authenticate": "Bearer"})
 
