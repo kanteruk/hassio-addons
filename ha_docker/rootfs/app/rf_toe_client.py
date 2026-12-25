@@ -44,6 +44,24 @@ def times_to_ranges(times):
     ranges.append(f"{start_time.strftime('%H:%M')}-{sorted_times[-1].strftime('%H:%M')}")
     return ranges
 
+def no_graph_response(group: str, kind: str):
+    """API відповів, але графіків немає: ті самі поля, що й в успішній відповіді"""
+    if kind and kind.lower() != "json":
+        return HTMLResponse(content='<div class="gpv-empty">Графік відсутній</div>')
+    return {
+        "status": "ok",
+        "group": group,
+        # "unknown", а не None: шаблони HA перевіряють саме це значення
+        "date_create": "unknown",
+        "date_graph": "unknown",
+        "times_off": {},
+        "times_count": 0,
+        # None - графіка немає, [] - графік є, але без відключень
+        "ranges": None,
+        "ranges_tomorrow": None,
+        "tomorrow_create": None
+    }
+
 def toe_fetch_data(group: str, cityId, streetId, buildingNames: str, kind: str):
     buildingNames_ = buildingNames;
     buildingNames = urllib.parse.unquote(buildingNames)
@@ -66,9 +84,9 @@ def toe_fetch_data(group: str, cityId, streetId, buildingNames: str, kind: str):
             if not data:  
               return "data empty"
             hydra = data['hydra:member']
-            if not hydra:  
-              return "hydra empty"
-            
+            if not hydra:
+                return no_graph_response(group, kind)
+
             today_index = 0
             tomorrow_index = -1
             tomorrow = today + timedelta(days=1)
@@ -124,6 +142,7 @@ def toe_fetch_data(group: str, cityId, streetId, buildingNames: str, kind: str):
 
             if not kind or kind.lower() == "json" :
                 return {
+                    "status": "ok",
                     "group": group,
                     "date_create": date_create,
                     "date_graph": date_graph,
