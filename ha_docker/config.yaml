@@ -1,5 +1,5 @@
 name: "Rf ha docker"
-version: "1.0.068"
+version: "1.0.069"
 slug: "ha_docker"
 description: "Rf custom Docker service"
 url: "https://github.com/kanteruk/hassio-addons/tree/main/ha_docker"
@@ -22,6 +22,7 @@ options:
   port: 8010
 schema:
   port: int
+  token: password?
   
 map:
   - type: share

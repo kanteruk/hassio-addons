@@ -1,10 +1,38 @@
-from fastapi import FastAPI, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from playwright.async_api import async_playwright
 from rf_toe_client import toe_fetch_data
 import asyncio
+import json
+import secrets
 
-app = FastAPI()
+OPTIONS_PATH = "/data/options.json"
+
+def load_token():
+    """Токен доступу з налаштувань доповнення"""
+    try:
+        with open(OPTIONS_PATH, encoding="utf-8") as f:
+            return (json.load(f).get("token") or "").strip()
+    except FileNotFoundError:
+        return ""
+
+API_TOKEN = load_token()
+if not API_TOKEN:
+    print("[RF ADDON] WARNING: token is not set, access is open to everyone on the network", flush=True)
+bearer = HTTPBearer(auto_error=False)
+
+def require_token(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+    # Токен не заданий - працюємо без перевірки
+    if not API_TOKEN:
+        return
+    if credentials is None or not secrets.compare_digest(
+        credentials.credentials.encode("utf-8"), API_TOKEN.encode("utf-8")
+    ):
+        raise HTTPException(401, "Invalid or missing token", headers={"WWW-Authenticate": "Bearer"})
+
+# Перевірка токена діє на всі ендпоінти
+app = FastAPI(dependencies=[Depends(require_token)])
 
 async def run_in_thread(func, *args, **kwargs):
     """Запуск синхронної функції у асинхронному FastAPI"""

@@ -1,4 +1,12 @@
 ## Доповнення крутить FastAPI сервер, до якого HomeAssistant звертається по URL: http://localhost:8010 (порт налаштовується)
+## Токен доступу
+Необов'язковий, але рекомендований. Задайте довгий випадковий рядок у налаштуваннях доповнення (поле **token**), і всі запити потребуватимуть цей токен.
+Якщо поле порожнє, перевірки немає: доповненням може користуватися будь-хто у вашій мережі, а рядки `headers` у прикладах нижче не потрібні.
+Токен передається в заголовку `Authorization: Bearer <токен>`. У secrets.yaml:
+```
+rf_addon_auth: "Bearer ВАШ_ТОКЕН"
+```
+
 ## Список підтримуваних ендпоінтів:
 
 ### 1) Ендпоінт **/rf_toe** - Графік погодинних відключень (ГПВ) від Тернопіль-обленерго з офіційного сайту [https://toe.com.ua](https://www.toe.com.ua/)
@@ -7,6 +15,8 @@
 ```
 rest:
   - resource: http://localhost:8010/rf_toe?group=1.2&cityId=1111&streetId=11111&buildingNames=1а
+    headers:
+      Authorization: !secret rf_addon_auth
     scan_interval: 300
     sensor:
       - unique_id: toe_gpv_1_2
@@ -31,4 +41,13 @@ rest:
 
 ### 2) Ендпоінт **.fetch** - Парсинг динамічних веб сторінок
 приклад http://localhost:8010/fetch?url=url.for.load&selector=.class1
+```
+scrape:
+  - resource: http://localhost:8010/fetch?url=https://example.com&selector=.class1
+    headers:
+      Authorization: !secret rf_addon_auth
+    sensor:
+      - name: example
+        select: "div"
+```
 
