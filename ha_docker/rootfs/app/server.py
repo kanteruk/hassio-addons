@@ -3,6 +3,7 @@ from fastapi.responses import HTMLResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from playwright.async_api import async_playwright
 from rf_toe_client import toe_fetch_data
+from urllib.parse import urlsplit
 import asyncio
 import json
 import secrets
@@ -34,6 +35,15 @@ def require_token(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
 # Перевірка токена діє на всі ендпоінти
 app = FastAPI(dependencies=[Depends(require_token)])
 
+def check_url(url: str):
+    """Лише веб-адреси: file:// та інші схеми відкрили б локальні файли"""
+    try:
+        scheme = urlsplit(url).scheme
+    except ValueError:
+        raise HTTPException(400, "Invalid URL")
+    if scheme not in ("http", "https"):
+        raise HTTPException(403, "Only http/https URLs are allowed")
+
 async def run_in_thread(func, *args, **kwargs):
     """Запуск синхронної функції у асинхронному FastAPI"""
     loop = asyncio.get_running_loop()
@@ -45,6 +55,8 @@ async def fetch_page(
     selector: str = Query(None, description="CSS selector to extract"),
     timeout: int =  Query(60, description="Timeout in seconds")
 ):
+    check_url(url)
+
     async with async_playwright() as p:
         browser = await p.chromium.launch(
             headless=True,
