@@ -6,7 +6,10 @@ from rf_toe_client import toe_fetch_data
 from urllib.parse import urlsplit
 import asyncio
 import json
+import logging
 import secrets
+
+_LOGGER = logging.getLogger(__name__)
 
 OPTIONS_PATH = "/data/options.json"
 
@@ -20,7 +23,7 @@ def load_token():
 
 API_TOKEN = load_token()
 if not API_TOKEN:
-    print("[RF ADDON] WARNING: token is not set, access is open to everyone on the network", flush=True)
+    _LOGGER.warning("Token is not set, access is open to everyone on the network")
 bearer = HTTPBearer(auto_error=False)
 
 def require_token(credentials: HTTPAuthorizationCredentials = Depends(bearer)):

@@ -7,4 +7,4 @@ PORT=${PORT:-8010}
 echo "[RF ADDON] Starting FastAPI server on port $PORT ..."
 export PATH="/opt/venv/bin:$PATH"
 cd /app
-exec uvicorn server:app --host 0.0.0.0 --port $PORT
+exec uvicorn server:app --host 0.0.0.0 --port $PORT --log-config /app/log_config.json
