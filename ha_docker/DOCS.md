@@ -18,26 +18,47 @@ rest:
     headers:
       Authorization: !secret rf_addon_auth
     scan_interval: 300
+    timeout: 65
     sensor:
       - unique_id: toe_gpv_1_2
         name: toe_gpv_1_2
         value_template: >
           {% set v = value_json.ranges %}
-          {{ v if v not in [None, '', 'unknown'] else this.state }}        
+          {% if v is not none %}
+            {{ v }}
+          {% elif this.state | default('unknown') not in ['unknown', 'unavailable'] %}
+            {{ this.state }}
+          {% else %}
+            немає графіка
+          {% endif %}
         availability: >
           {{ value_json is not none
-             and value_json.date_create is defined
-             and value_json.date_create not in ['', 'unknown'] }}          
+             and value_json.status == 'ok' }}
         json_attributes:
-        - group
-        - date_create
-        - date_graph
-        - times_off
-        - times_count
-        - ranges
-        - ranges_tomorrow
-        - tomorrow_create
+          - status
+          - group
+          - date_create
+          - date_graph
+          - times_off
+          - times_count
+          - ranges
+          - ranges_tomorrow
+          - tomorrow_create
 ```
+`timeout: 65` потрібен, бо доповнення чекає відповіді API до 60 секунд, а HomeAssistant типово лише 10.
+
+Що показує сенсор:
+
+| Ситуація | Відповідь `/rf_toe` | Стан сенсора |
+|---|---|---|
+| Є відключення | `status: "ok"`, `ranges` зі списком | список діапазонів |
+| Відключень немає | `status: "ok"`, `ranges: []` | `[]` |
+| Графіка немає | `status: "ok"`, `ranges: null` | попередній стан, а якщо його немає - `немає графіка` |
+| API не працює | `status: "500"` | `unavailable` |
+| API повернув порожню відповідь | `"data empty"` | `unavailable` |
+| Хибний токен або доповнення не відповідає | помилка 401 або нічого | `unavailable` |
+
+Якщо API не працює, код відповіді все одно 200, тому перевіряйте поле `status`.
 
 ### 2) Ендпоінт **.fetch** - Парсинг динамічних веб сторінок
 приклад http://localhost:8010/fetch?url=url.for.load&selector=.class1
