@@ -4,10 +4,12 @@ from curl_cffi import requests
 from fastapi.responses import HTMLResponse, JSONResponse
 import base64
 import urllib.parse
+from zoneinfo import ZoneInfo
 
 _LOGGER = logging.getLogger(__name__)
 
 API_BASE = "https://api-poweron.toe.com.ua/api/a_gpv_g"
+KYIV_TZ = ZoneInfo("Europe/Kyiv")
 
 HEADERS = {
     "Host": "api-poweron.toe.com.ua",
@@ -28,6 +30,14 @@ HEADERS = {
     "Cache-Control": "no-cache",
     "TE": "trailers"
 }
+
+def fix_timezone(value):
+    """API віддає київський час з хибною позначкою UTC (Z): міняємо лише пояс, години не чіпаємо"""
+    try:
+        return datetime.fromisoformat(value.replace('Z', '+00:00')).replace(tzinfo=KYIV_TZ).isoformat()
+    except (AttributeError, ValueError):
+        # None, "unknown" або незнайомий формат віддаємо як є
+        return value
 
 def times_to_ranges(times):
     ranges = []
@@ -105,7 +115,7 @@ def toe_fetch_data(group: str, cityId, streetId, buildingNames: str, kind: str):
 
             if hydra:
                 item = hydra[today_index]
-                date_create = item.get('dateCreate', 'unknown')
+                date_create = fix_timezone(item.get('dateCreate', 'unknown'))
                 date_graph = item.get('dateGraph', 'unknown')
                 data_json = item.get('dataJson', {})              
               
@@ -128,7 +138,7 @@ def toe_fetch_data(group: str, cityId, streetId, buildingNames: str, kind: str):
             tomorrow_create = None  
             if tomorrow_index >= 0:
                 item = hydra[tomorrow_index] 
-                tomorrow_create = item.get('dateCreate', None)
+                tomorrow_create = fix_timezone(item.get('dateCreate', None))
                 data_json = item.get('dataJson', {})              
                 key = list(data_json.keys())[0]
                 times = data_json[key]['times']
